@@ -1,0 +1,130 @@
+﻿@page "/invoice"
+@rendermode InteractiveServer
+@using InvoiceBlazorApp.Data
+@using InvoiceBlazorApp.Models
+@inject AppDbContext DbContext
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<h3>Invoice</h3>
+<div class="container my-4">
+    <h3 class="mb-4 text-primary border-bottom">Order Form</h3>
+    <EditForm Model="@order">
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Order ID</label>
+                <InputText @bind-Value="order.OrderId" class="form-control" placeholder="Enter Order ID"></InputText>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Customer Name</label>
+                <InputText @bind-Value="order.CustomerName" class="form-control" placeholder="Enter Customer Name"></InputText>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Order Date</label>
+                <InputDate @bind-Value="order.OrderDate" class="form-control"></InputDate>
+            </div>
+        </div>
+        <div class="row align-items-end g-2 mb-3">
+            <div class="col-md-5">
+                <label class="form-control fw-semibold">Item Name</label>
+                <InputText @bind-Value="newItem.ItemName" class="form-control" placeholder="Enter item name"></InputText>
+            </div>
+            <div class="col-md-3">
+                <label class="form-control fw-semibold">Price</label>
+                <InputNumber @bind-Value="newItem.Price" class="form-control" placeholder="0.00"></InputNumber>
+            </div>
+            <div class="col-md-2">
+                <label class="form-control fw-semibold">Quantity</label>
+                <InputNumber @bind-Value="newItem.Qty" class="form-control" placeholder="1"></InputNumber>
+            </div>
+            <div class="col-md-2">
+               <button class="btn btn-success w-100" @onclick="AddDetail" style="margin-top: 32px;">Add Item</button>
+            </div>
+        </div>
+        <hr />
+        <h5 class="mb-3">Order Details</h5>
+        <table class="table table-striped table-bordered align-middle">
+            <thead class="table-primary">
+                <tr>
+                    <th>Item Name</th>
+                    <th class="text-end">Price</th>
+                    <th class="text-center">Qty</th>
+                    <th class="text-end">Total</th>
+                    <th class="text-center" style="width: 90px;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!order.OrderDetails.Any())
+                {
+                    <tr>
+                        <td colspan="5" class="text-center text-muted fst-italic">
+                            No items added yet.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var detail in order.OrderDetails)
+                    {
+                        <tr>
+                            <td>@detail.ItemName</td>
+                            <td class="text-end">@detail.Price.ToString("C2")</td>
+                            <td class="text-center">@detail.Qty</td>
+                            <td class="text-end">@detail.Total.ToString("C2")</td>
+                            <td class="text-center">
+                                <button class="btn btn-sm btn-danger" @onclick="@(() => RemoveDetail(detail))" title="Remove item">
+                                    Remove
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                }
+
+            </tbody>
+            <tfoot>
+                <tr class="fw-bold">
+                    <td colspan="3" class="text-end">Grand Total: </td>
+                    <td class="text-end">@order.OrderDetails.Sum(d=>d.Total).ToString("C2")</td>
+                    <td></td>
+                </tr>
+            </tfoot>
+        </table>
+        <div class="d-flex justify-content-end mt-4">
+            <button type="button" class="btn btn-primary btn-lg px-4" @onclick="PrintInvoice">Print Invoice</button>
+        </div>
+
+    </EditForm>
+
+
+</div>
+
+@code {
+    private Order order = new();
+    private OrderDetail newItem = new();
+
+    void AddDetail()
+    {
+        order.OrderDetails.Add(new OrderDetail
+        {
+            ItemName = newItem.ItemName,
+            Price = newItem.Price,
+            Qty = newItem.Qty
+        });
+        newItem = new OrderDetail();
+    }
+
+    void RemoveDetail(OrderDetail detail)
+    {
+        order.OrderDetails.Remove(detail);
+    }
+    async Task PrintInvoice()
+    {
+        if (!order.OrderDetails.Any())
+            return;
+
+        DbContext.Orders.Add(order);
+        await DbContext.SaveChangesAsync();
+        var url = Nav.ToAbsoluteUri($"/api/report/invoice/{order.Id}");
+        await JS.InvokeVoidAsync("open", url, "_blank");
+    }
+}
